@@ -24,6 +24,23 @@ jobs:
       shell: pwsh
       run: ./sigame-publish.ps1 ${{ inputs.version }} x64
 
+    - name: Fix WebView2 native loader location
+      shell: pwsh
+      run: |
+        $pub = Join-Path $env:GITHUB_WORKSPACE 'bin/.Release/SIGame/net10.0-windows7.0/win-x64/publish'
+        $dest = Join-Path $pub 'runtimes/win-x64/native'
+        $target = Join-Path $dest 'WebView2Loader.dll'
+        if (-not (Test-Path $target)) {
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $src = Get-ChildItem -Path $pub -Filter WebView2Loader.dll -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $src) {
+            $src = Get-ChildItem -Path "$env:USERPROFILE/.nuget/packages/microsoft.web.webview2" -Filter WebView2Loader.dll -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'win-x64' } | Select-Object -First 1
+          }
+          if (-not $src) { throw 'WebView2Loader.dll not found' }
+          Copy-Item $src.FullName $target
+        }
+        Get-ChildItem $pub | Select-Object Name, Length
+
     - name: Build MSI (x64)
       working-directory: tools
       shell: pwsh
